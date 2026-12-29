@@ -498,19 +498,20 @@ float wcn_simd_dot_product_f32(const float *WCN_RESTRICT a,
 
 #elif defined(__riscv_vector)
   // RVV accumulate
-  size_t vl = __riscv_vsetvl_e32m1(count);
-  vfloat32m1_t acc = __riscv_vfmv_v_f_f32m1(0.0f, vl);
+  size_t vl_init = __riscv_vsetvl_e32m1(count);
+  size_t vl = vl_init;
+  vfloat32m1_t acc = __riscv_vfmv_v_f_f32m1(0.0f, vl_init);
   for (; i < count;) {
     vl = __riscv_vsetvl_e32m1(count - i);
     vfloat32m1_t va = __riscv_vle32_v_f32m1(a + i, vl);
     vfloat32m1_t vb = __riscv_vle32_v_f32m1(b + i, vl);
     vfloat32m1_t prod = __riscv_vfmul_vv_f32m1(va, vb, vl);
-    acc = __riscv_vfadd_vv_f32m1(acc, prod, vl);
+    acc = __riscv_vfadd_vv_f32m1_tu(acc, acc, prod, vl);
     i += vl;
   }
-  vfloat32m1_t red =
-      __riscv_vfredsum_vs_f32m1_f32m1(acc, vfmv_s_f_f32m1(0.0f, 1), vl);
-  sum = vfmv_f_s_f32m1_f32(red);
+  vfloat32m1_t red = __riscv_vfredusum_vs_f32m1_f32m1(
+      acc, __riscv_vfmv_s_f_f32m1(0.0f, 1), vl_init);
+  sum = __riscv_vfmv_f_s_f32m1_f32(red);
   return sum;
 
 #else
@@ -2414,17 +2415,18 @@ float wcn_simd_reduce_max_f32(const float *data, size_t count) {
 
 #elif defined(WCN_RISCV_RVV)
   if (count > 1) {
-    size_t vl = __riscv_vsetvl_e32m1(count - i);
-    vfloat32m1_t max_vec = __riscv_vfmv_v_f_f32m1(data[0], vl);
+    size_t vl_init = __riscv_vsetvl_e32m1(count - i);
+    size_t vl = vl_init;
+    vfloat32m1_t max_vec = __riscv_vfmv_v_f_f32m1(data[0], vl_init);
     for (; i < count;) {
       vl = __riscv_vsetvl_e32m1(count - i);
       vfloat32m1_t v = __riscv_vle32_v_f32m1(data + i, vl);
-      max_vec = __riscv_vfmax_vv_f32m1(max_vec, v, vl);
+      max_vec = __riscv_vfmax_vv_f32m1_tu(max_vec, max_vec, v, vl);
       i += vl;
     }
     vfloat32m1_t red = __riscv_vfredmax_vs_f32m1_f32m1(
-        max_vec, vfmv_s_f_f32m1(data[0], 1), vl);
-    max_val = vfmv_f_s_f32m1_f32(red);
+        max_vec, __riscv_vfmv_s_f_f32m1(data[0], 1), vl_init);
+    max_val = __riscv_vfmv_f_s_f32m1_f32(red);
     return max_val;
   }
 #endif
@@ -2513,17 +2515,18 @@ float wcn_simd_reduce_min_f32(const float *data, size_t count) {
 
 #elif defined(WCN_RISCV_RVV)
   if (count > 1) {
-    size_t vl = __riscv_vsetvl_e32m1(count - i);
-    vfloat32m1_t min_vec = __riscv_vfmv_v_f_f32m1(data[0], vl);
+    size_t vl_init = __riscv_vsetvl_e32m1(count - i);
+    size_t vl = vl_init;
+    vfloat32m1_t min_vec = __riscv_vfmv_v_f_f32m1(data[0], vl_init);
     for (; i < count;) {
       vl = __riscv_vsetvl_e32m1(count - i);
       vfloat32m1_t v = __riscv_vle32_v_f32m1(data + i, vl);
-      min_vec = __riscv_vfmin_vv_f32m1(min_vec, v, vl);
+      min_vec = __riscv_vfmin_vv_f32m1_tu(min_vec, min_vec, v, vl);
       i += vl;
     }
     vfloat32m1_t red = __riscv_vfredmin_vs_f32m1_f32m1(
-        min_vec, vfmv_s_f_f32m1(data[0], 1), vl);
-    min_val = vfmv_f_s_f32m1_f32(red);
+        min_vec, __riscv_vfmv_s_f_f32m1(data[0], 1), vl_init);
+    min_val = __riscv_vfmv_f_s_f32m1_f32(red);
     return min_val;
   }
 #endif
@@ -2594,17 +2597,18 @@ float wcn_simd_reduce_sum_f32(const float *data, size_t count) {
   }
 
 #elif defined(WCN_RISCV_RVV)
-  size_t vl = __riscv_vsetvl_e32m1(count);
-  vfloat32m1_t sum_vec = __riscv_vfmv_v_f_f32m1(0.0f, vl);
+  size_t vl_init = __riscv_vsetvl_e32m1(count);
+  size_t vl = vl_init;
+  vfloat32m1_t sum_vec = __riscv_vfmv_v_f_f32m1(0.0f, vl_init);
   for (; i < count;) {
     vl = __riscv_vsetvl_e32m1(count - i);
     vfloat32m1_t v = __riscv_vle32_v_f32m1(data + i, vl);
-    sum_vec = __riscv_vfadd_vv_f32m1(sum_vec, v, vl);
+    sum_vec = __riscv_vfadd_vv_f32m1_tu(sum_vec, sum_vec, v, vl);
     i += vl;
   }
-  vfloat32m1_t red =
-      __riscv_vfredsum_vs_f32m1_f32m1(sum_vec, vfmv_s_f_f32m1(0.0f, 1), vl);
-  sum = vfmv_f_s_f32m1_f32(red);
+  vfloat32m1_t red = __riscv_vfredusum_vs_f32m1_f32m1(
+      sum_vec, __riscv_vfmv_s_f_f32m1(0.0f, 1), vl_init);
+  sum = __riscv_vfmv_f_s_f32m1_f32(red);
   return sum;
 #endif
 
